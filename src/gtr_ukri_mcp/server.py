@@ -16,7 +16,6 @@ from contextlib import asynccontextmanager
 from typing import Any
 
 from fastmcp import Context, FastMCP
-from mcp.server.transport_security import TransportSecuritySettings
 from starlette.requests import Request
 from starlette.responses import JSONResponse, Response
 
@@ -70,25 +69,6 @@ mcp = FastMCP(
     name="gtr-ukri",
     instructions=INSTRUCTIONS,
     lifespan=_lifespan,
-    transport_security=TransportSecuritySettings(
-        enable_dns_rebinding_protection=(
-            os.environ.get("MCP_ENABLE_DNS_REBINDING_PROTECTION", "true").lower()
-            not in ("false", "0", "no", "off")
-        ),
-        allowed_hosts=[
-            h.strip()
-            for h in os.environ.get(
-                "MCP_ALLOWED_HOSTS",
-                "localhost:*,127.0.0.1:*,localhost:8000,127.0.0.1:8000,gtr-ukri-mcp.onrender.com"
-            ).split(",")
-            if h.strip()
-        ],
-        allowed_origins=[
-            o.strip()
-            for o in os.environ.get("MCP_ALLOWED_ORIGINS", "").split(",")
-            if o.strip()
-        ],
-    ),
 )
 
 
@@ -444,9 +424,35 @@ async def health_check(request: Request) -> Response:
 
 def main() -> None:
     """Serve the streamable-HTTP MCP transport at /mcp, binding env HOST/PORT."""
-    mcp.settings.host = os.environ.get("HOST", "0.0.0.0")
-    mcp.settings.port = int(os.environ.get("PORT", "8000"))
-    mcp.run(transport="streamable-http")
+    import asyncio
+    
+    # Configure allowed hosts and origins for DNS rebinding protection
+    allowed_hosts = [
+        h.strip()
+        for h in os.environ.get(
+            "MCP_ALLOWED_HOSTS",
+            "localhost:*,127.0.0.1:*,localhost:8000,127.0.0.1:8000,gtr-ukri-mcp.onrender.com"
+        ).split(",")
+        if h.strip()
+    ]
+    allowed_origins = [
+        o.strip()
+        for o in os.environ.get("MCP_ALLOWED_ORIGINS", "").split(",")
+        if o.strip()
+    ]
+    
+    host = os.environ.get("HOST", "0.0.0.0")
+    port = int(os.environ.get("PORT", "8000"))
+    
+    asyncio.run(
+        mcp.run_http_async(
+            transport="streamable-http",
+            host=host,
+            port=port,
+            allowed_hosts=allowed_hosts,
+            allowed_origins=allowed_origins,
+        )
+    )
 
 
 if __name__ == "__main__":
