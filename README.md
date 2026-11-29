@@ -28,19 +28,42 @@ query (the server enforces this client-side with a clear error).
 ## Install
 
 ```bash
-pip install .
+# With uv (recommended)
+uv pip install -e .
+
+# With pip
+pip install -e .
 ```
 
 Requires Python ≥ 3.10.
 
 ## Run
 
+### Stdio (default — for Claude Desktop, VS Code, etc.)
 ```bash
-# stdio (default — for Claude Desktop, VS Code, etc.)
+gtr-ukri-mcp
+```
+
+### Streamable HTTP (for remote clients, Render, etc.)
+```bash
+# Default: 0.0.0.0:8000
 gtr-ukri-mcp
 
-# streamable HTTP on port 8000
-fastmcp run src/gtr_ukri_mcp/server.py:mcp --transport http --port 8000
+# Custom host/port
+HOST=0.0.0.0 PORT=8000 gtr-ukri-mcp
+```
+
+The server auto-detects transport: **stdio** when no `PORT` is set, **streamable-http** when `PORT` is set.
+
+### Health Check
+```bash
+curl http://localhost:8000/health
+# {"status":"healthy","mcp_endpoint":"/mcp"}
+```
+
+### MCP Endpoint
+```
+http://localhost:8000/mcp
 ```
 
 ### Claude Desktop / VS Code (stdio)
@@ -55,13 +78,43 @@ fastmcp run src/gtr_ukri_mcp/server.py:mcp --transport http --port 8000
 }
 ```
 
-### Claude Code
+### Claude Code (stdio)
 
 ```bash
 claude mcp add gtr-ukri -- gtr-ukri-mcp
 ```
 
-## Example questions this server answers
+### Remote HTTP Client (e.g., Claude Code with HTTP)
+```bash
+claude mcp add gtr-ukri --transport http http://localhost:8000/mcp
+```
+
+## Deploy to Render
+
+### 1. Build Command
+```bash
+uv pip install -e .
+```
+
+### 2. Start Command
+```bash
+uv run gtr-ukri-mcp
+```
+
+### 3. Environment Variables (set in Render dashboard)
+| Variable | Value |
+|----------|-------|
+| `MCP_ALLOWED_HOSTS` | `localhost:*,127.0.0.1:*,your-app-name.onrender.com` |
+| `MCP_ALLOWED_ORIGINS` | `https://your-app-name.onrender.com` |
+| `MCP_ENABLE_DNS_REBINDING_PROTECTION` | `true` |
+
+> **Note:** Replace `your-app-name.onrender.com` with your actual Render URL. The `PORT` is set automatically by Render.
+
+### 4. Endpoints on Render
+- **MCP:** `https://your-app-name.onrender.com/mcp`
+- **Health:** `https://your-app-name.onrender.com/health`
+
+## Example Questions
 
 - "Find UKRI awards about water quality funded by NERC since 2020."
 - "What publications and spinouts came out of grant NE/G00224X/1?"
@@ -71,11 +124,17 @@ claude mcp add gtr-ukri -- gtr-ukri-mcp
 ## Development
 
 ```bash
-pip install -e . pytest pytest-asyncio respx
-pytest
+# Install with dev dependencies
+uv pip install -e . --group dev
+
+# Run tests
+uv run pytest tests/ -v
+
+# Run server locally (HTTP)
+uv run gtr-ukri-mcp
 ```
 
-## API reference
+## API Reference
 
 - [GtR API getting started](https://gtr.ukri.org/find-research-and-innovation/getting-started-with-the-gtr-api)
 - [OpenAPI spec](https://gtr.ukri.org/openapi.yaml) (rendered at [gtr.ukri.org/swagger](https://gtr.ukri.org/swagger))
